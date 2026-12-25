@@ -81,9 +81,13 @@ namespace zlpanel {
                 "\nPath: " + directory.getFullPathName();
         }
 
+        // getChildFile() takes a name that starts with ~ for an absolute path
+        juce::File getChildNamed(const juce::File& directory, const juce::String& name) {
+            return juce::File{directory.getFullPathName() + juce::File::getSeparatorString() + name};
+        }
+
         bool isVisibleFileName(const juce::String& name) {
-            // JUCE takes a name that starts with ~ for an absolute path
-            return name.isNotEmpty() && !name.startsWithChar('.') && !name.startsWithChar('~');
+            return name.isNotEmpty() && !name.startsWithChar('.');
         }
     }
 
@@ -387,7 +391,7 @@ namespace zlpanel {
             return;
         }
 
-        const auto directory = presets_directory_.getChildFile(legal_name);
+        const auto directory = getChildNamed(presets_directory_, legal_name);
         if (const auto result = ensureDirectoryExists(directory); result.failed()) {
             showError(getDirectoryCreationError("Could not create group \"" + legal_name + "\".",
                                                 directory, result));
@@ -405,7 +409,7 @@ namespace zlpanel {
             return;
         }
 
-        const auto directory = presets_directory_.getChildFile(selected_group_);
+        const auto directory = getChildNamed(presets_directory_, selected_group_);
         if (!directory.isDirectory()) {
             showError("The group is no longer available.");
             refresh();
@@ -444,8 +448,8 @@ namespace zlpanel {
         }
 
         const auto group = getWritableGroup();
-        const auto file = presets_directory_.getChildFile(group)
-            .getChildFile(legal_name + kPresetExtension);
+        const auto file = getChildNamed(getChildNamed(presets_directory_, group),
+                                        legal_name + kPresetExtension);
         if (!file.existsAsFile()) {
             writePreset(file);
             return;
@@ -620,17 +624,19 @@ namespace zlpanel {
         constexpr auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles |
             juce::FileBrowserComponent::canSelectMultipleItems;
         chooser_->launchAsync(flags, [this](const juce::FileChooser& chooser) {
-            const auto directory = presets_directory_.getChildFile(getWritableGroup());
+            const auto directory = getChildNamed(presets_directory_, getWritableGroup());
             juce::StringArray invalid_names;
             juce::File imported;
             for (const auto& source : chooser.getResults()) {
                 juce::MemoryBlock state;
-                const auto name = juce::File::createLegalFileName(source.getFileNameWithoutExtension())
-                                      .trimCharactersAtStart("~. ");
-                // never replaces another preset
-                const auto file = directory.getNonexistentChildFile(name, kPresetExtension);
+                const auto name = juce::File::createLegalFileName(source.getFileNameWithoutExtension()).trim();
+                auto file = getChildNamed(directory, name + kPresetExtension);
+                for (auto number = 2; file.exists(); ++number) {
+                    file = getChildNamed(directory, name + " (" + juce::String{number} + ")" + kPresetExtension);
+                }
                 if (!isVisibleFileName(name) || PresetJson::read(source, state).failed() ||
-                    ensureDirectoryExists(directory).failed() || !source.copyFileTo(file)) {
+                    ensureDirectoryExists(directory).failed() || !source.copyFileTo(file) ||
+                    !file.existsAsFile()) {
                     invalid_names.add(source.getFileName());
                 } else {
                     imported = file;

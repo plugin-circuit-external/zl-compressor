@@ -16,10 +16,13 @@ Tried by script in the kit's test page, in Chromium, WebKit and Firefox:
 - the settings with colours, and the size, also after reopening
 - loading a state with the editor open, and editing, loading a state and reopening while the host runs no audio
 
-The sound of the unchanged original with its own JUCE and of these sources with the kit's JUCE is identical to the bit in 570 renders:
-all styles, directions and oversampling rates, sidechain connected, silent and missing, mono and stereo. `module.wasm` differs from
-the original on ARM by up to 0.0006, because WebAssembly has no fused multiply-add. Against the original built without it, the
-difference is at most 0.00002.
+The sound of the unchanged original with its own JUCE and of these sources with the kit's JUCE is identical to the bit in 570
+renders of 1.6 s: all styles, directions and oversampling rates, sidechain connected, silent and missing, mono and stereo.
+
+`module.wasm` differs from the original on ARM, because WebAssembly has no fused multiply-add. In 9 settings rendered for 30 s the
+difference was at most 0.0003 in 8 of them, but 0.07 in the ninth (Inflate with the clipper's drive at 99). There the original built
+without fused multiply-add differs from the original by just as much, and the module equals it to the bit. Against that build, the
+module's difference was at most 0.0003 in all 9.
 
 ## What doesn't
 
@@ -42,8 +45,8 @@ Not tested: the page in a native host, long sessions, touch.
 - `worker_thread.hpp`, `curve_panel`, `response_panel`: the threads that calculate the curves run from the message loop with
   `ZLCOMPRESSOR_NO_THREADS`.
 - `logo_panel.cpp`: the name in place of the logos with `ZLCOMPRESSOR_TEXT_LOGO`.
-- `preset_browser`: importing files with `ZLCOMPRESSOR_IMPORT_PRESETS`. Names of presets and groups that start with `~` are refused:
-  they were written outside of the presets' folder.
+- `preset_browser`: importing files with `ZLCOMPRESSOR_IMPORT_PRESETS`. Presets and groups whose name starts with `~` were written
+  outside of the presets' folder.
 - `compact_combobox`, `item_tooltip.hpp`: tooltips of menu items without the author's changes to JUCE.
 
 ## Licences
