@@ -12,9 +12,13 @@
 
 namespace zlpanel {
     LogoPanel::LogoPanel(PluginProcessor&, zlgui::UIBase& base, multilingual::TooltipHelper& tooltip_helper) :
+#if ZLCOMPRESSOR_TEXT_LOGO
+        base_(base) {
+#else
         base_(base),
         brand_drawable_(juce::Drawable::createFromImageData(BinaryData::zlaudio_svg, BinaryData::zlaudio_svgSize)),
         logo_drawable_(juce::Drawable::createFromImageData(BinaryData::logo_svg, BinaryData::logo_svgSize)) {
+#endif
         juce::ignoreUnused(tooltip_helper);
         setAlpha(.5f);
 
@@ -22,6 +26,17 @@ namespace zlpanel {
     }
 
     void LogoPanel::paint(juce::Graphics& g) {
+#if ZLCOMPRESSOR_TEXT_LOGO
+        // the logos are not covered by the license
+        g.setColour(base_.getTextColour());
+        auto bound = getLocalBounds().toFloat();
+        const auto text_height = bound.getHeight() * .5f;
+        g.setFont(text_height);
+        g.drawText("ZL", bound.removeFromTop(text_height), juce::Justification::centredLeft, false);
+        const auto text_width = juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), "Compressor");
+        g.setFont(text_height * std::min(1.f, bound.getWidth() / text_width));
+        g.drawText("Compressor", bound.expanded(1.f, 0.f), juce::Justification::centredLeft, false);
+#else
         const auto temp_brand = brand_drawable_->createCopy();
         const auto temp_logo = logo_drawable_->createCopy();
         temp_brand->replaceColour(juce::Colours::black, base_.getTextColour());
@@ -38,6 +53,7 @@ namespace zlpanel {
         bound.removeFromLeft(padding);
         const auto bound2 = bound.removeFromLeft(bound.getHeight()).toFloat();
         temp_logo->drawWithin(g, bound2, juce::RectanglePlacement::centred, 1.f);
+#endif
     }
 
     void LogoPanel::mouseEnter(const juce::MouseEvent&) {

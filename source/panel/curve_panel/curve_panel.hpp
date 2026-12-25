@@ -15,10 +15,11 @@
 #include "side_control_panel.hpp"
 #include "analyzer_setting_panel/analyzer_setting_panel.hpp"
 #include "mag_db_range.hpp"
+#include "../../chore/thread/worker_thread.hpp"
 
 namespace zlpanel {
     class CurvePanel final : public juce::Component,
-                             private juce::Thread {
+                             private zlchore::thread::WorkerThread {
     public:
         explicit CurvePanel(PluginProcessor& p, zlgui::UIBase& base,
                             multilingual::TooltipHelper& tooltip_helper);
@@ -62,6 +63,6 @@ namespace zlpanel {
         std::atomic<float> &computer_show_ref_, &rms_show_ref_;
         double c_sample_rate_{0.0};
 
-        void run() override;
+        void runOnce() override;
     };
 }

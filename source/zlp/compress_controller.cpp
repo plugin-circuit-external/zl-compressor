@@ -105,7 +105,40 @@ namespace zlp {
         for (auto& h : hold_buffer_) {
             h.setCapacity(static_cast<size_t>(8.0 * sample_rate));
         }
+        updateLatency();
         to_update_.signal();
+    }
+
+    void CompressController::updateLatency() {
+        // the same latency as prepareBuffer() will find, for hosts which ask before the first block
+        int latency{0};
+        switch (oversample_idx_.load(std::memory_order::relaxed)) {
+#if ZL_MAX_OVERSAMPLE_RATE >= 1
+        case 1: latency = static_cast<int>(over_sampler2_.getLatency()); break;
+#endif
+#if ZL_MAX_OVERSAMPLE_RATE >= 2
+        case 2: latency = static_cast<int>(over_sampler4_.getLatency()); break;
+#endif
+#if ZL_MAX_OVERSAMPLE_RATE >= 3
+        case 3: latency = static_cast<int>(over_sampler8_.getLatency()); break;
+#endif
+#if ZL_MAX_OVERSAMPLE_RATE >= 4
+        case 4: latency = static_cast<int>(over_sampler16_.getLatency()); break;
+#endif
+#if ZL_MAX_OVERSAMPLE_RATE >= 5
+        case 5: latency = static_cast<int>(over_sampler32_.getLatency()); break;
+#endif
+#if ZL_MAX_OVERSAMPLE_RATE >= 6
+        case 6: latency = static_cast<int>(over_sampler64_.getLatency()); break;
+#endif
+        default: break;
+        }
+        const auto lookahead = lookahead_delay_length_.load(std::memory_order::relaxed);
+        if (lookahead >= 1e-6f) {
+            latency += static_cast<int>(std::round(lookahead * sample_rate_));
+        }
+        pdc_.store(latency, std::memory_order::relaxed);
+        handleAsyncUpdate();
     }
 
     void CompressController::prepareBuffer() {

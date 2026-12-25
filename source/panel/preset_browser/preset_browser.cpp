@@ -82,7 +82,8 @@ namespace zlpanel {
         }
 
         bool isVisibleFileName(const juce::String& name) {
-            return name.isNotEmpty() && !name.startsWithChar('.');
+            // JUCE takes a name that starts with ~ for an absolute path
+            return name.isNotEmpty() && !name.startsWithChar('.') && !name.startsWithChar('~');
         }
     }
 
@@ -154,7 +155,11 @@ namespace zlpanel {
             base_.setPanelProperty(zlgui::PanelSettingIdx::kPresetBrowser, 0.f);
         };
         folder_open_button_.getButton().onClick = [this]() {
+#if ZLCOMPRESSOR_IMPORT_PRESETS
+            importPresets();
+#else
             revealFolder();
+#endif
         };
 
         addChildComponent(warning_overlay_);
@@ -607,4 +612,40 @@ namespace zlpanel {
             showError("Could not open the preset directory.");
         }
     }
+
+#if ZLCOMPRESSOR_IMPORT_PRESETS
+    void PresetBrowser::importPresets() {
+        chooser_ = std::make_unique<juce::FileChooser>("Import presets...", juce::File{},
+                                                       "*" + juce::String{kPresetExtension});
+        constexpr auto flags = juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles |
+            juce::FileBrowserComponent::canSelectMultipleItems;
+        chooser_->launchAsync(flags, [this](const juce::FileChooser& chooser) {
+            const auto directory = presets_directory_.getChildFile(getWritableGroup());
+            juce::StringArray invalid_names;
+            juce::File imported;
+            for (const auto& source : chooser.getResults()) {
+                juce::MemoryBlock state;
+                const auto name = juce::File::createLegalFileName(source.getFileNameWithoutExtension())
+                                      .trimCharactersAtStart("~. ");
+                // never replaces another preset
+                const auto file = directory.getNonexistentChildFile(name, kPresetExtension);
+                if (!isVisibleFileName(name) || PresetJson::read(source, state).failed() ||
+                    ensureDirectoryExists(directory).failed() || !source.copyFileTo(file)) {
+                    invalid_names.add(source.getFileName());
+                } else {
+                    imported = file;
+                }
+            }
+            refresh();
+            if (imported != juce::File{}) {
+                selected_group_ = imported.getParentDirectory().getFileName();
+                refresh();
+                selectPreset(imported, true);
+            }
+            if (!invalid_names.isEmpty()) {
+                showError("Could not import: " + invalid_names.joinIntoString(", "));
+            }
+        });
+    }
+#endif
 }

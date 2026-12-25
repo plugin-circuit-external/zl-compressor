@@ -158,8 +158,16 @@ namespace zlp {
             to_update_.signal();
         }
 
+        bool getLUFSMatcherOn() const {
+            return lufs_matcher_on_.load(std::memory_order::relaxed);
+        }
+
         float getLUFSMatcherDiff() const {
             return lufs_matcher_.getDiff();
+        }
+
+        void setLUFSMatcherDiff(const float diff) {
+            lufs_matcher_.setDiff(diff);
         }
 
         void setStereoMode(const int mode) {
@@ -341,6 +349,8 @@ namespace zlp {
         zlchore::thread::Notifier to_update_output_gain_{true};
         std::atomic<float> output_gain_db_{0.f};
         zldsp::gain::Gain<float> output_gain_{};
+
+        void updateLatency();
 
         void prepareBuffer();
 

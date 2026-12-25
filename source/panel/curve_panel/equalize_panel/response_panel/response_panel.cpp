@@ -16,7 +16,7 @@
 namespace zlpanel {
     ResponsePanel::ResponsePanel(PluginProcessor& processor, zlgui::UIBase& base,
                                  size_t& selected_band_idx) :
-        Thread("equalizer response"),
+        WorkerThread("equalizer response"),
         p_ref_(processor), base_(base),
         single_panel_(base, selected_band_idx, message_not_off_indices_),
         sum_panel_(base),
@@ -90,49 +90,39 @@ namespace zlpanel {
         message_to_update_panels_.signal();
     }
 
-    void ResponsePanel::run() {
+    void ResponsePanel::runOnce() {
         juce::ScopedNoDenormals no_denormals;
-        while (!threadShouldExit()) {
-            const auto flag = wait(-1);
-            juce::ignoreUnused(flag);
-            if (threadShouldExit()) {
-                break;
-            }
-            if (!updateCurveParameters()) {
-                continue;
-            }
-            if (!updateCurveMagnitudes()) {
-                break;
-            }
-
-            for (size_t band = 0; band < zlp::kBandNum; ++band) {
-                const auto to_update = to_update_curve_flags_[band];
-                const auto parameters = ideal_[band].getParas();
-                single_panel_.run(
-                    band, c_filter_status_[band], to_update,
-                    std::span<const float>(xs_), c_scale_, c_bias_,
-                    std::span<const float>(magnitudes_[band]),
-                    points_[band][0].load(std::memory_order::relaxed),
-                    points_[band][3].load(std::memory_order::relaxed),
-                    points_[band][4].load(std::memory_order::relaxed),
-                    points_[band][1].load(std::memory_order::relaxed),
-                    points_[band][2].load(std::memory_order::relaxed),
-                    parameters.filter_type == zldsp::filter::kAllPass,
-                    parameters.order == 1);
-                to_update_curve_flags_[band] = false;
-                if (threadShouldExit()) {
-                    break;
-                }
-            }
-            if (threadShouldExit()) {
-                break;
-            }
-
-            sum_panel_.run(to_update_sum_, has_not_off_filter_,
-                           std::span<const size_t>(on_indices_),
-                           std::span<const float>(xs_), c_scale_, c_bias_, magnitudes_);
-            to_update_sum_ = false;
+        if (!updateCurveParameters()) {
+            return;
         }
+        if (!updateCurveMagnitudes()) {
+            return;
+        }
+
+        for (size_t band = 0; band < zlp::kBandNum; ++band) {
+            const auto to_update = to_update_curve_flags_[band];
+            const auto parameters = ideal_[band].getParas();
+            single_panel_.run(
+                band, c_filter_status_[band], to_update,
+                std::span<const float>(xs_), c_scale_, c_bias_,
+                std::span<const float>(magnitudes_[band]),
+                points_[band][0].load(std::memory_order::relaxed),
+                points_[band][3].load(std::memory_order::relaxed),
+                points_[band][4].load(std::memory_order::relaxed),
+                points_[band][1].load(std::memory_order::relaxed),
+                points_[band][2].load(std::memory_order::relaxed),
+                parameters.filter_type == zldsp::filter::kAllPass,
+                parameters.order == 1);
+            to_update_curve_flags_[band] = false;
+            if (threadShouldExit()) {
+                return;
+            }
+        }
+
+        sum_panel_.run(to_update_sum_, has_not_off_filter_,
+                       std::span<const size_t>(on_indices_),
+                       std::span<const float>(xs_), c_scale_, c_bias_, magnitudes_);
+        to_update_sum_ = false;
     }
 
     void ResponsePanel::parameterChanged(const juce::String& parameter_ID, const float value) {

@@ -18,12 +18,13 @@
 
 #include "../../../../PluginProcessor.hpp"
 #include "../../../../chore/thread/notifier.hpp"
+#include "../../../../chore/thread/worker_thread.hpp"
 #include "single_panel.hpp"
 #include "sum_panel.hpp"
 
 namespace zlpanel {
     class ResponsePanel final : public juce::Component,
-                                public juce::Thread,
+                                public zlchore::thread::WorkerThread,
                                 private juce::AudioProcessorValueTreeState::Listener {
     public:
         explicit ResponsePanel(PluginProcessor& processor, zlgui::UIBase& base,
@@ -53,7 +54,7 @@ namespace zlpanel {
 
         void updateBand();
 
-        void run() override;
+        void runOnce() override;
 
     private:
         static constexpr size_t kNumPoints = 400;

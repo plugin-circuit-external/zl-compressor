@@ -8,7 +8,9 @@
 // You should have received a copy of the GNU Affero General Public License along with ZLCompressor. If not, see <https://www.gnu.org/licenses/>.
 
 #include "PluginProcessor.hpp"
+#if !ZLCOMPRESSOR_HEADLESS
 #include "PluginEditor.hpp"
+#endif
 
 namespace {
     juce::ValueTree copyWithType(const juce::ValueTree& source, const juce::Identifier& type) {
@@ -500,11 +502,19 @@ void PluginProcessor::processBlockInternal(juce::AudioBuffer<double>& buffer) {
 }
 
 bool PluginProcessor::hasEditor() const {
+#if ZLCOMPRESSOR_HEADLESS
+    return false;
+#else
     return true;
+#endif
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor() {
+#if ZLCOMPRESSOR_HEADLESS
+    return nullptr;
+#else
     return new PluginEditor(*this);
+#endif
 }
 
 void PluginProcessor::getStateInformation(juce::MemoryBlock& dest_data) {

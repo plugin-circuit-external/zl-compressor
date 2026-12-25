@@ -127,6 +127,11 @@ namespace zlp {
             to_update_.signal();
         }
 
+        /** whether resetSoloGain() has been called since the last time, for an editor whose engine runs elsewhere */
+        bool takeSoloGainReset() {
+            return to_reset_solo_gain_.check();
+        }
+
         std::array<double*, 2>& getSoloPointers() {
             return solo_pointers_;
         }
